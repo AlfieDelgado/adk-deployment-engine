@@ -41,6 +41,7 @@ make deploy-code-only-dry <agent>
 # Test individual components
 make test-build <agent>          # Test build directory structure
 make test-dockerfile <agent>     # Test Dockerfile generation
+pytest tests/ shared/tests -v   # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
 ```
 
 ### Agent Engine Management
@@ -71,13 +72,21 @@ python utils/agent_engine_manager.py <agent> [--list|--delete]
 adk-deployment-engine/
 ├── main.py                      # FastAPI agent runtime (uses Google ADK)
 ├── makefile                     # CLI deployment interface
+├── Dockerfile.template          # Image template
 ├── requirements.txt             # Python dependencies
 ├── environment.yml              # Conda environment
 ├── agents-examples/             # Example agents
 │   └── quickstart/
 ├── shared/                      # Shared utilities package (adk-shared)
 │   ├── setup.py
-│   └── adk_shared/helpers.py
+│   ├── adk_shared/
+│   │   ├── helpers.py           # .env loading
+│   │   ├── app.py               # create_app(): the template main.py's runtime
+│   │   ├── sessions.py          # Agent Engine sessions with retries, or SQLite
+│   │   ├── telemetry.py         # OTEL_TO_CLOUD opt-in
+│   │   ├── a2a.py               # A2A entry point (/a2a/<agent>)
+│   │   └── env.py               # Flag parsing (true/1)
+│   └── tests/                   # Runtime tests (run by CI with tests/)
 └── utils/                       # Deployment utilities
     ├── deploy_agent.py          # Main orchestrator
     ├── cloud_deployer.py        # Google Cloud Run deployment
@@ -120,6 +129,8 @@ This project can be used as a git submodule. Two key environment variables contr
 - **`AGENTS_DIR`**: Override agents directory (default: `agents`)
 - **`DEPLOYMENT_ENGINE_DIR`**: Path to deployment engine (default: `.`)
 
+Pin the `adk-shared` line in each agent's `requirements.txt` to the same version as the submodule (see [SUBMODULE.md](SUBMODULE.md)).
+
 When using as submodule, create a wrapper makefile:
 ```makefile
 AGENTS_DIR := agents
@@ -137,7 +148,7 @@ tags: [production, customer-support]
 
 docker:
   base_image: python:3.13-slim
-  system_packages: [curl]  # Optional
+  system_packages: [git]  # Optional; needed when requirements.txt installs from git
 
 cloud_run:
   service_name: my-agent
@@ -196,6 +207,9 @@ Users create a caller workflow (see `.github/workflows/CI_CD.md`) that:
 - `AGENT_ENGINE_ID` - Vertex AI Agent Engine ID (for session management)
 - `SERVICE_ACCOUNT` - Cloud Run service account email
 - `SECRET_NAME` - Google Secret Manager secret name
+- `SESSION_TTL_DAYS` - Days before new Agent Engine sessions expire (optional, positive whole number)
+- `OTEL_TO_CLOUD` - `true` exports ADK telemetry to Google Cloud (Cloud Run only)
+- `A2A_TASK_STORE_URI` - Where A2A tasks are kept: `memory` (default) or a SQLAlchemy async URL, for agents with an `a2a_agent.py`
 
 ### Agent Engine Creation
 - `AGENT_ENGINE_NAME` - Display name for the Agent Engine (required when running `make create-agent-engine`)
@@ -207,3 +221,7 @@ Users create a caller workflow (see `.github/workflows/CI_CD.md`) that:
 3. **Service naming**: `{prefix}{service_name}` where prefix is `dev-`, `stag-`, or empty
 4. **First deployment**: Must be done manually with `make deploy <agent>` before CI/CD can use `--code-only`
 5. **Secret Manager format**: `ENV_VAR=SECRET_NAME:VERSION` in `--update-secrets` flags
+6. **Flag variables** take `true` or `1`; `false`, `0` or empty turn them off and other values log a warning, as google-adk does for `GOOGLE_GENAI_USE_ENTERPRISE`
+7. **google-adk is pinned in three places that move together**: `shared/setup.py`, the root `requirements.txt`, and the quickstart's `requirements.txt`
+8. **`adk-shared` comes from GitHub**: each agent's `requirements.txt` installs it (`adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@<tag>#subdirectory=shared`). Every agent that uses the template `main.py` needs that line, the image needs git (`docker.system_packages`), and the line's version must match the engine submodule.
+9. **Release tags** are `vX.Y.Z` and match the version in `shared/setup.py`

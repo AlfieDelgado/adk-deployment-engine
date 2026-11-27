@@ -103,3 +103,9 @@ Thumbs.db
 .adk
 
 **/.env.secrets
+
+# CodeGraph index (local tooling)
+.codegraph/
+
+# Written by `make test-dockerfile`
+Dockerfile.test

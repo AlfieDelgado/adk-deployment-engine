@@ -9,6 +9,8 @@ Dynamic deployment system for ADK agents with per-agent configuration, Google Cl
 - [🤖 GitHub Actions](#-github-actions)
 - [⚙️ Core Concepts](#️-core-concepts)
 - [📦 Shared Utilities Package](#-shared-utilities-package)
+  - [App runtime](#app-runtime)
+  - [Installing a specific version of adk-shared](#installing-a-specific-version-of-adk-shared)
 - [🔧 Agent Configuration](#-agent-configuration)
 - [🚀 Deployment Commands](#-deployment-commands)
   - [Deployment Hooks](#deployment-hooks)
@@ -126,10 +128,14 @@ The deployment engine includes a shared utilities package (`adk-shared`) that pr
 
 ### Quick Start
 
+Every agent installs `adk-shared` from GitHub through its own `requirements.txt`. Pin it to the release your submodule is on:
+
 ```bash
 # Add to requirements.txt
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@main#subdirectory=shared
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
 ```
+
+The engine does not add this line for you, and an agent without it fails at startup. The line clones with git, so the agent's `config.yaml` needs `docker.system_packages: [git]`. See [Installing a specific version of adk-shared](#installing-a-specific-version-of-adk-shared).
 
 ```python
 # Import in your agent
@@ -140,6 +146,53 @@ load_env_vars()
 ```
 
 > **📚 Complete documentation**: See [shared/README.md](shared/README.md) for detailed usage instructions.
+
+### App runtime
+
+Agents without their own `main.py` get the engine's `main.py`, which builds the app with `create_app()` from `adk_shared.app`. It wires the agent's sessions (Vertex AI Agent Engine with retries, or SQLite), telemetry export to Google Cloud, and the A2A entry point for agents that have an `a2a_agent.py`.
+
+| Variable | What it does | Default |
+|----------|--------------|---------|
+| `AGENT_ENGINE_ID` | Agent Engine ID; with enterprise mode on, sessions are stored in Vertex AI Agent Engine | Unset: SQLite (`sqlite:///./sessions.db`) |
+| `GOOGLE_GENAI_USE_ENTERPRISE` | Enterprise auth mode (needed for Agent Engine sessions) | Unset: off |
+| `SESSION_TTL_DAYS` | Positive whole number of days; new Agent Engine sessions expire after that | Unset: no expiry |
+| `ARTIFACT_BUCKET` | GCS bucket for artifacts | Unset: no artifact service |
+| `OTEL_TO_CLOUD` | Export ADK traces, metrics and logs to Google Cloud (Cloud Run only) | Off |
+| `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` | Whether spans hold prompts and answers; defaults to `false` while `OTEL_TO_CLOUD=true` (set it explicitly to override) | On (ADK's default) |
+| `A2A_TASK_STORE_URI` | Where A2A tasks are kept: `memory`, or a SQLAlchemy async URL such as `postgresql+asyncpg://user:pass@host/db`, `mysql+aiomysql://...`, `sqlite+aiosqlite:////tmp/a2a-tasks.db` | `memory` |
+
+**Flag values**: `true` or `1` turn a flag on; `false`, `0` or an empty value turn it off; anything else is off and logs a warning. This is the rule google-adk applies to `GOOGLE_GENAI_USE_ENTERPRISE` (the legacy alias `GOOGLE_GENAI_USE_VERTEXAI` is still honored).
+
+**A2A**: an agent opts in with an `a2a_agent.py` in its package exporting `a2a_app` (the ADK `App` served over A2A), `build_agent_card(rpc_url)` and `token_request_converter(request, part_converter=None)`. The entry point is mounted at `/a2a/<agent>` and the agent card is served at `/a2a/<agent>/.well-known/agent-card.json`. Tasks are kept in memory unless `A2A_TASK_STORE_URI` names a database; the matching a2a-sdk extra (`postgresql`, `mysql`, `sqlite`) must then be in the agent's `requirements.txt`. In memory suits a single instance: with several Cloud Run instances, `tasks/get` and `tasks/cancel` can reach an instance that does not hold the task.
+
+**Session retries and their cost**: Agent Engine session calls are tried up to 5 times, sleeping about 1, 2, 4 and 8 seconds between attempts (plus up to 1 second of jitter each), so a call that keeps failing stalls for up to 19 seconds. Check that the service's `--timeout` leaves room for it. `sessions.create` and `sessions.events.append` are POSTs that are retried too, so a lost response can leave an orphan session or a duplicate event. `SESSION_TTL_DAYS` makes orphan sessions expire.
+
+### Installing a specific version of adk-shared
+
+Every agent installs `adk-shared` from GitHub through its own `requirements.txt`. The engine does not add the line. Pick one:
+
+| You want | Put this in `requirements.txt` |
+|----------|---------------------------------|
+| A release (recommended) | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared` |
+| An exact commit | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@<commit-sha>#subdirectory=shared` |
+| A branch, for testing | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@dev#subdirectory=shared` |
+| The latest on `main` (experiments only) | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@main#subdirectory=shared` |
+
+Rules:
+
+1. Keep `#subdirectory=shared`: the package lives in `shared/` in the repository.
+2. The image needs git. These lines clone with git, so the agent's `config.yaml` needs `docker.system_packages: [git]` (`git-core` works too).
+3. Keep the line on the same version as the submodule. The engine's template `main.py` comes from the submodule and must match the package. To upgrade, move the submodule to the tag and change the line to the same tag in one commit.
+4. The agent's `google-adk` pin must satisfy the package: `adk-shared` 0.5.0 requires `google-adk[gcp,a2a]==2.8.0`; 0.4.0 requires nothing.
+
+Security notes:
+
+- A tag or a branch can be re-pointed by anyone with push access, and pip does not hash-check a git clone. Pin a full commit SHA when the install must be exact, or protect the tags with a GitHub ruleset (free on public repositories).
+- `pip install` runs the package's build on the build machine, as it does for any source package.
+- Keep the repository public. A private repository needs a token inside the image build.
+- For a least-privilege build, set `--build-service-account=…` under `cloud_run.additional_flags`.
+
+`adk-shared` 0.5.0 pins `google-adk[gcp,a2a]==2.8.0` and `a2a-sdk>=1,<2`; the root `requirements.txt` and the quickstart's `requirements.txt` pin google-adk the same way, and the three pins move together.
 
 ## 🔧 Agent Configuration
 
@@ -153,7 +206,7 @@ tags:
 
 docker:
   base_image: python:3.13-slim
-  system_packages: [curl]  # Optional system packages
+  system_packages: [git]  # Optional; needed when requirements.txt installs from git
 
 cloud_run:
   service_name: customer-service-agent
@@ -249,6 +302,7 @@ make deploy-dry <agent_name>     # Test deployment (dry run)
 make deploy-code-only-dry <agent_name>  # Test code-only deployment (dry run)
 make test-build <agent_name>     # Test build structure
 make test-dockerfile <agent_name> # Test Dockerfile generation
+pytest tests/ shared/tests -v    # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
 
 # Agent Engine (for session management)
 make create-agent-engine <agent>  # Create Vertex AI Agent Engine
@@ -354,6 +408,9 @@ ARTIFACT_BUCKET="your-bucket-name"
 SERVICE_ACCOUNT="customer-service-sa@project.iam.gserviceaccount.com"
 SECRET_NAME="customer-service-api-key"
 AGENT_ENGINE_ID="123456789"
+SESSION_TTL_DAYS="30"
+OTEL_TO_CLOUD="true"
+A2A_TASK_STORE_URI="memory"
 ```
 
 ### Recommended Tags

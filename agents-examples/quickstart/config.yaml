@@ -9,7 +9,7 @@ tags:
 # Docker configuration
 docker:
   base_image: python:3.13-slim
-  system_packages: []
+  system_packages: [git-core]
   extra_steps: []
 
 # Cloud Run configuration

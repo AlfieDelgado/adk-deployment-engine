@@ -79,6 +79,8 @@ jobs:
             "makefile"
             "pyproject.toml"
             ".python-version"
+            "main.py"
+            "Dockerfile.template"
           )
 
           # Check for global file changes
@@ -100,6 +102,12 @@ jobs:
             # Check for changes in .github/workflows/ directory
             if [[ "$file" == .github/workflows/* ]]; then
               echo "  ⚠️  Workflow file changed: $file"
+              SHOULD_DEPLOY_ALL="true"
+            fi
+
+            # Check for changes in shared/ directory (the runtime package every agent installs)
+            if [[ "$file" == shared/* ]]; then
+              echo "  ⚠️  Runtime package file changed: $file"
               SHOULD_DEPLOY_ALL="true"
             fi
           done

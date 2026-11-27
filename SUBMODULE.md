@@ -82,6 +82,7 @@ tags: [my-agent, production]
 
 docker:
   base_image: python:3.13-slim
+  system_packages: [git]  # adk-shared installs from git
 
 cloud_run:
   service_name: my-agent-service
@@ -94,8 +95,8 @@ EOF
 
 # Create requirements.txt with shared utilities
 cat > agents/my-agent/requirements.txt << EOF
-google-adk==2.8.0
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@main#subdirectory=shared
+google-adk[gcp,a2a]==2.8.0
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
 EOF
 
 # Create agent code with shared utilities
@@ -119,14 +120,28 @@ make deploy my-agent
 
 ## 📦 Shared Utilities
 
-The deployment engine includes `adk-shared` for common functionality (env management, helpers).
+The engine includes `adk-shared` for common functionality (env management, helpers) and for the runtime behind the template `main.py`. Every agent installs it from GitHub through its own `requirements.txt`; the engine does not add the line.
 
 ```bash
-# Add to requirements.txt
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@main#subdirectory=shared
+# Add to requirements.txt, pinned to the release your submodule is on
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
 ```
 
-> **📚 Complete documentation**: See [README.md - Shared Utilities Package](README.md#shared-utilities-package)
+- Keep `#subdirectory=shared`.
+- The line clones with git, so the agent's `config.yaml` needs `docker.system_packages: [git]`.
+- Keep the line on the same version as the submodule: the template `main.py` comes from the submodule and must match the package.
+- The agent's `google-adk` pin must satisfy the package (`adk-shared` 0.5.0 requires `google-adk[gcp,a2a]==2.8.0`).
+
+To upgrade, move the submodule and the line together:
+
+```bash
+(cd adk-deployment-engine && git fetch --tags && git checkout v0.5.0)
+# in each agents/<agent>/requirements.txt, set the adk-shared line to @v0.5.0
+git add adk-deployment-engine agents
+git commit -m "chore: bump adk-deployment-engine to v0.5.0"
+```
+
+> **📚 Complete documentation**: See [README.md - Shared Utilities Package](README.md#shared-utilities-package), including how to pin to a commit or a branch and the security notes.
 
 ## 🤖 Setting Up GitHub Actions
 

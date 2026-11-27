@@ -12,6 +12,15 @@ import tempfile
 from pathlib import Path
 
 
+def engine_dir():
+    """The deployment engine's own root (this file's parent's parent), whatever the working directory.
+
+    Returns:
+        Path: Directory holding the engine's main.py, shared/ and Dockerfile.template
+    """
+    return Path(__file__).parent.parent
+
+
 def modify_dockerfile_template(agent_name, config):
     """Modify Dockerfile.template based on agent configuration.
 
@@ -56,7 +65,7 @@ def modify_dockerfile_template(agent_name, config):
 
     # Handle system packages
     if system_packages:
-        packages_block = "RUN apt-get update && apt-get install -y \\"
+        packages_block = "RUN apt-get update && apt-get install -y --no-install-recommends \\"
         for pkg in system_packages:
             packages_block += f"\n        {pkg} \\"
         packages_block += "\n    && rm -rf /var/lib/apt/lists/*"
@@ -228,8 +237,7 @@ def create_build_directory(agent_name, config):
     logging.debug(f"Created temporary build directory: {build_dir}")
 
     # Determine project root for file operations
-    current_dir = Path(__file__).parent
-    project_root = current_dir.parent
+    project_root = engine_dir()
 
     # Check if we're running as submodule using DEPLOYMENT_ENGINE_DIR environment variable
     deployment_engine_dir = os.environ.get('DEPLOYMENT_ENGINE_DIR')
@@ -277,7 +285,7 @@ def create_build_directory(agent_name, config):
         else:
             # SIMPLE AGENT: Use template main.py
             logging.info(f"🎯 Detected simple agent for {agent_name}")
-            main_py_path = current_dir.parent / "main.py"
+            main_py_path = engine_dir() / "main.py"
             if not main_py_path.exists():
                 raise FileNotFoundError("main.py not found in adk-deployment-engine")
             shutil.copy(main_py_path, build_dir / "main.py")

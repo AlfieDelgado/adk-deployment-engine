@@ -141,7 +141,7 @@ Then CI/CD handles re-deployments.
 | Changed Files | Result |
 |---------------|--------|
 | `agents/my-agent/*` | Deploys only `my-agent` |
-| Global files (`requirements.txt`, `utils/*`, etc.) | Deploys all agents |
+| Global files (`requirements.txt`, `main.py`, `shared/*`, `utils/*`, `Dockerfile.template`, `.github/workflows/*`) | Deploys all agents |
 
 ### Pipeline Steps
 
@@ -222,7 +222,7 @@ make deploy-code-only-dry my-agent
 make deploy-code-only-dry my-agent dev
 
 # Run pytest tests locally
-pytest tests/ -v
+pytest tests/ shared/tests -v
 ```
 
 ### Continuous Testing (CI)
@@ -231,13 +231,11 @@ The `ci.yml` workflow runs all tests on every push to verify code quality:
 
 | Workflow | Triggers | Purpose |
 |----------|----------|---------|
-| `ci.yml` → `test.yml` | Push to any branch, PR | Run all tests in `tests/` |
+| `ci.yml` → `test.yml` | Push to any branch, PR | Run all tests in `tests/` and `shared/tests` |
 
 **Tests run:**
-- `test_hooks.py` - Deployment hooks functionality (5 tests)
-- `test_workflow.py` - CI/CD pipeline logic (23 tests)
-
-**Total: 28 tests**
+- `tests/`: deployment hooks, build-directory layout and Dockerfile generation, CI/CD workflow logic
+- `shared/tests`: the agent runtime: sessions, telemetry, the A2A entry point and `create_app`
 
 **Benefits:**
 - **Shift-left testing** - Catches issues before deployment

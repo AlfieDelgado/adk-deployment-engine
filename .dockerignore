@@ -69,7 +69,8 @@ docs/
 test_*.py
 *_test.py
 tests/
-**tests/
+**/tests/
+**/evals/
 
 # Development files
 .pytest_cache

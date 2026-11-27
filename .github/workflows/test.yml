@@ -53,15 +53,19 @@ jobs:
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           fi
+          # The engine's runtime package (shared/): shared/tests import it
+          if [ -f shared/setup.py ]; then
+            pip install ./shared
+          fi
 
       - name: Run all tests
         run: |
           export AGENTS_DIR="${{ steps.detect-agents-dir.outputs.agents-dir }}"
-          pytest tests/ -v --tb=short
+          pytest tests/ shared/tests -v --tb=short
 
       - name: Generate test report
         if: always()
         run: |
           echo "### 🧪 Test Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "All tests in \`tests/\` directory passed!" >> $GITHUB_STEP_SUMMARY
+          echo "All tests in \`tests/\` and \`shared/tests\` passed!" >> $GITHUB_STEP_SUMMARY

@@ -7,6 +7,7 @@ This tests the workflow logic locally without needing real GCP resources.
 """
 
 import os
+import re
 import subprocess
 import tempfile
 import shutil
@@ -67,6 +68,15 @@ class MockGcloud:
 # Workflow Logic (Extracted from GitHub Actions)
 # ============================================================================
 
+# Mirrors GLOBAL_FILES and the prefix rules in .github/workflows/detect-changes.yml (same order)
+GLOBAL_FILES = [
+    ".env", "requirements.txt", "environment.yml",
+    "makefile", "pyproject.toml", ".python-version",
+    "main.py", "Dockerfile.template",
+]
+GLOBAL_PREFIXES = ("utils/", "shared/", ".github/workflows/")
+
+
 def detect_agent_changes(
     agents_dir: str,
     changed_files: List[str],
@@ -76,14 +86,9 @@ def detect_agent_changes(
     Detect which agents need deployment based on changed files.
     Mirrors the logic in detect-changes.yml workflow.
     """
-    global_files = [
-        ".env", "requirements.txt", "environment.yml",
-        "makefile", "pyproject.toml", ".python-version"
-    ]
-
     should_deploy_all = False
     for file in changed_files:
-        if file in global_files or file.startswith("utils/") or file.startswith(".github/workflows/"):
+        if file in GLOBAL_FILES or file.startswith(GLOBAL_PREFIXES):
             should_deploy_all = True
             break
 
@@ -331,6 +336,32 @@ class TestDetectChanges:
         changed_files = ['.github/workflows/deploy.yml']
         result = detect_agent_changes('agents', changed_files, ['agent1', 'agent2'])
         assert result.should_deploy_all is True
+
+    def test_template_main_change(self):
+        changed_files = ['main.py']
+        result = detect_agent_changes('agents', changed_files, ['agent1', 'agent2'])
+        assert result.should_deploy_all is True
+        assert set(result.agents_to_deploy) == {'agent1', 'agent2'}
+
+    def test_shared_runtime_change(self):
+        changed_files = ['shared/adk_shared/sessions.py']
+        result = detect_agent_changes('agents', changed_files, ['agent1', 'agent2'])
+        assert result.should_deploy_all is True
+        assert set(result.agents_to_deploy) == {'agent1', 'agent2'}
+
+    def test_dockerfile_template_change(self):
+        changed_files = ['Dockerfile.template']
+        result = detect_agent_changes('agents', changed_files, ['agent1', 'agent2'])
+        assert result.should_deploy_all is True
+        assert set(result.agents_to_deploy) == {'agent1', 'agent2'}
+
+    def test_workflow_and_mirror_list_the_same_global_triggers(self):
+        workflow = yaml.safe_load(Path(".github/workflows/detect-changes.yml").read_text())
+        script = next(step["run"] for step in workflow["jobs"]["detect-changes"]["steps"] if step.get("id") == "changes")
+        block = re.search(r"GLOBAL_FILES=\((.*?)\)", script, re.S).group(1)
+        assert re.findall(r'"([^"]+)"', block) == GLOBAL_FILES
+        for prefix in GLOBAL_PREFIXES:
+            assert f"== {prefix}*" in script
 
 
 # ============================================================================
