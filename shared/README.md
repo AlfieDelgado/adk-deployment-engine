@@ -71,7 +71,7 @@ api_key = os.getenv('API_KEY')
 
 ## ✅ Dependencies
 
-`setup.py` requires `python-dotenv>=1.1.1`, `setuptools>=80.9.0`, `google-adk[gcp,a2a]==2.8.0` and `a2a-sdk>=1,<2` (Python >= 3.13). The google-adk pin moves together with the root `requirements.txt` and the quickstart's `requirements.txt`, which pin the same version.
+`setup.py` requires `python-dotenv>=1.1.1`, `setuptools>=80.9.0`, `google-adk[gcp,a2a]>=2.8.0,<2.12` and `a2a-sdk>=1,<2` (Python >= 3.13). The google-adk constraint moves together with the root `requirements.txt` and the quickstart's `requirements.txt`, which use the same range.
 
 ## 🧪 Tests
 

@@ -183,7 +183,7 @@ Rules:
 1. Keep `#subdirectory=shared`: the package lives in `shared/` in the repository.
 2. The image needs git. These lines clone with git, so the agent's `config.yaml` needs `docker.system_packages: [git]` (`git-core` works too).
 3. Keep the line on the same version as the submodule. The engine's template `main.py` comes from the submodule and must match the package. To upgrade, move the submodule to the tag and change the line to the same tag in one commit.
-4. The agent's `google-adk` pin must satisfy the package: `adk-shared` 0.5.0 requires `google-adk[gcp,a2a]==2.8.0`; 0.4.0 requires nothing.
+4. The agent's `google-adk` pin must satisfy the package: `adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12`; 0.4.0 requires nothing.
 
 Security notes:
 
@@ -192,7 +192,7 @@ Security notes:
 - Keep the repository public. A private repository needs a token inside the image build.
 - For a least-privilege build, set `--build-service-account=…` under `cloud_run.additional_flags`.
 
-`adk-shared` 0.5.0 pins `google-adk[gcp,a2a]==2.8.0` and `a2a-sdk>=1,<2`; the root `requirements.txt` and the quickstart's `requirements.txt` pin google-adk the same way, and the three pins move together.
+`adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12` and `a2a-sdk>=1,<2`; the root `requirements.txt` and the quickstart's `requirements.txt` constrain google-adk the same way, and the three move together.
 
 ## 🔧 Agent Configuration
 

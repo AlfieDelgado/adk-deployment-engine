@@ -95,7 +95,7 @@ EOF
 
 # Create requirements.txt with shared utilities
 cat > agents/my-agent/requirements.txt << EOF
-google-adk[gcp,a2a]==2.8.0
+google-adk[gcp,a2a]>=2.8.0,<2.12
 adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
 EOF
 
@@ -130,7 +130,7 @@ adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.
 - Keep `#subdirectory=shared`.
 - The line clones with git, so the agent's `config.yaml` needs `docker.system_packages: [git]`.
 - Keep the line on the same version as the submodule: the template `main.py` comes from the submodule and must match the package.
-- The agent's `google-adk` pin must satisfy the package (`adk-shared` 0.5.0 requires `google-adk[gcp,a2a]==2.8.0`).
+- The agent's `google-adk` pin must satisfy the package (`adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12`).
 
 To upgrade, move the submodule and the line together:
 

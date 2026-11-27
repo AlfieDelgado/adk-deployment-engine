@@ -7,8 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-27
+
 ### Added
-- Next Steps: workflow status badge, improved error messages, deployment URL in summary
+- **App runtime in `adk_shared`**: the template `main.py` now calls `create_app()` (`adk_shared.app`): Agent Engine session retries with optional `SESSION_TTL_DAYS`, `OTEL_TO_CLOUD` telemetry export, and an A2A entry point for agents with an `a2a_agent.py`
+- Runtime tests in `shared/tests`, run by CI together with `tests/`
+- A2A agent card served on GET and HEAD with an `ETag`; `A2A_TASK_STORE_URI` to keep A2A tasks in a database
+- Change detection redeploys all agents on changes to `main.py`, `shared/` and `Dockerfile.template`
+
+### Changed
+- `GOOGLE_GENAI_USE_ENTERPRISE` replaces `GOOGLE_GENAI_USE_VERTEXAI` as the auth-mode switch; the legacy name is still honored and logs a warning. Flags take `true` or `1`; `false`, `0` or empty turn them off, and other values log a warning
+- google-adk moves from `==1.24.1` to `>=2.8.0,<2.12` with the `[gcp,a2a]` extras, in the root and quickstart requirements and in what `adk-shared` requires (with `a2a-sdk>=1,<2`). The cap excludes 2.12, where the `gcp` extra stops installing `google-cloud-aiplatform`
+- Agents pin `adk-shared` to a release tag or commit through the line in their own `requirements.txt` instead of `@main` (see README, Installing a specific version of adk-shared)
+- Quickstart pins `adk-shared` to `v0.5.0` and adds `git-core` to its image
+- The apt step that installs `system_packages` uses `--no-install-recommends`
+- With `OTEL_TO_CLOUD=true`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` defaults to `false`, so spans hold no prompts or answers unless it is set explicitly
+- `agentengine://<id>` session URIs are accepted; a warning is logged when the agent's `services.py` or `services.yaml` replaces the `agentengine` session service
+
+### Fixed
+- CI test job never ran the runtime tests: the root requirements resolved to google-adk 2.15.1, whose `gcp` extra no longer installs `google-cloud-aiplatform`, so `shared/tests/test_sessions.py` failed at collection on `import vertexai`. google-adk is now capped below 2.12
+- Two runtime tests needed SQLAlchemy, which no CI dependency installed; the test job now installs `sqlalchemy[asyncio]`
+- `OTEL_TO_CLOUD=true` without google-adk's `gcp` extra now stops at startup with a clear `ImportError` instead of failing later
+- A2A agents were not found when `agents_dir` was the agent package itself; HEAD requests and `If-None-Match` on the agent card fell through to the SDK's static route
+
+### Documentation
+- README, `SUBMODULE.md` and `shared/README.md`: the app runtime, `GOOGLE_GENAI_USE_ENTERPRISE` and installing a specific version of `adk-shared`; `CLAUDE.md` renamed to `AGENTS.md`
+
+### Upgrade notes
+
+- Every agent needs `adk-shared` in its `requirements.txt`: the engine's template `main.py` imports it
+- Every such agent needs git in its image: `docker.system_packages: [git]`
+- Move the submodule and the `adk-shared` line to the same version together
+- `adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12`
 
 ## [0.4.0] - 2026-02-08
 
@@ -84,7 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Environment-specific deployments**: dev, stag, prod with service prefixes
 - **Comprehensive examples**: quickstart, minimal, persistent-session agents
 
-[Unreleased]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.2.1...v0.2.2
