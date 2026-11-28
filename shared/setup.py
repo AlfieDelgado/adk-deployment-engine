@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="adk-shared",
-    version="0.5.0",
+    version="0.6.0",
     packages=find_packages(exclude=["tests", "tests.*"]),
     # The app runtime (adk_shared.app) relies on ADK internals and on the protobuf API of a2a-sdk 1.x.
     install_requires=[

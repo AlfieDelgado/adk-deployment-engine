@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
+### Changed
+- google-adk moves from `>=2.8.0,<2.12` to `>=2.12.0,<3`, in the root and quickstart requirements and in what `adk-shared` requires. From 2.12.0 its `gcp` extra installs `google-cloud-agentplatform` instead of `google-cloud-aiplatform`, and `VertexAiSessionService` builds its client with `agentplatform`. The runtime needed no change: the class kept its name, constructor and the client hook the retries use
+- `make create-agent-engine`, `make list-agent-engines` and `make delete-agent-engine` use `agentplatform.Client` instead of the retired `vertexai` SDK. Commands, flags and messages are unchanged. The root `requirements.txt` lists `google-cloud-agentplatform[agent-engines]>=2.2,<3` directly, because `utils/agent_engine_manager.py` imports it. `make list-agent-engines` prints `State: Unknown` for every engine now, because the new SDK's listing carries no state. `make delete-agent-engine` waits for the delete to finish, and deletes nothing if the installed SDK no longer has the private names it waits with
+- The CI test job runs twice: with google-adk pinned to the lowest version the requirements allow (2.12.0) and with the newest it allows
+
+### Added
+- Tests for `utils/agent_engine_manager.py`: what it passes to the SDK, the requests the SDK sends for that, and its create, list and delete flows
+- A test that the service's retry options reach the client ADK builds for it
+- Tests that the three google-adk pins carry the same range and that CI pins the floor of it
+
+### Documentation
+- README, `SUBMODULE.md`, `shared/README.md` and `AGENTS.md`: the new range, what the `gcp` extra installs, and how CI tests the range
+
+### Upgrade notes
+
+- Agents on google-adk below 2.12.0 must raise their pin before moving to `adk-shared` 0.6.0
+- `google-cloud-aiplatform` and its `vertexai` module are no longer installed by google-adk's `gcp` extra. An agent that imports them must list the package in its own `requirements.txt`
+- google-adk 2.13.0 changed the default telemetry span schema and dropped the `call_llm` span. With `OTEL_TO_CLOUD=true`, a dashboard built on that span needs `ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` to keep the old schema
+
 ## [0.5.0] - 2026-11-27
 
 ### Added
@@ -114,7 +135,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Environment-specific deployments**: dev, stag, prod with service prefixes
 - **Comprehensive examples**: quickstart, minimal, persistent-session agents
 
-[Unreleased]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/AlfieDelgado/adk-deployment-engine/compare/v0.2.2...v0.3.0
