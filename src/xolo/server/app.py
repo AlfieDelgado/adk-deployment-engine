@@ -1,10 +1,10 @@
 """`create_app()`: the FastAPI app every deployed ADK agent serves.
 
 It replaces the body of the deployment engine's template `main.py`:
-- sessions from `adk_shared.sessions` (Agent Engine with retries and optional
+- sessions from `xolo.server.sessions` (Agent Engine with retries and optional
   `SESSION_TTL_DAYS`, or SQLite) and artifacts from `ARTIFACT_BUCKET`;
-- telemetry to Google Cloud when `OTEL_TO_CLOUD=true` (`adk_shared.telemetry`);
-- the A2A entry point when the agent package has an `a2a_agent.py` (`adk_shared.a2a`).
+- telemetry to Google Cloud when `OTEL_TO_CLOUD=true` (`xolo.server.telemetry`);
+- the A2A entry point when the agent package has an `a2a_agent.py` (`xolo.server.a2a`).
 """
 
 import logging
@@ -64,7 +64,7 @@ def warn_if_session_service_replaced(session_service_uri: str) -> None:
     if factory is not None and factory is not sessions.agentengine_session_factory:
         logger.warning(
             "The agent's services.py or services.yaml replaced the 'agentengine' session service: "
-            "Agent Engine sessions no longer get adk_shared's retries and SESSION_TTL_DAYS"
+            "Agent Engine sessions no longer get xolo.server's retries and SESSION_TTL_DAYS"
         )
 
 

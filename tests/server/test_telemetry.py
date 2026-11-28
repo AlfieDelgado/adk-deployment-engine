@@ -1,13 +1,8 @@
-"""Offline tests for adk_shared.telemetry."""
-
-import sys
-from pathlib import Path
+"""Offline tests for xolo.server.telemetry."""
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from adk_shared import telemetry  # noqa: E402
+from xolo.server import telemetry
 
 
 # --- telemetry ---------------------------------------------------------------------------

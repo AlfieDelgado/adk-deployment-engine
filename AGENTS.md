@@ -12,6 +12,10 @@ ADK Agents Deployment Engine is a dynamic deployment system for Google ADK (Agen
 
 ### Setup
 ```bash
+# Install uv (standalone installer) and the Python dependencies
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync --all-extras
+
 # Enable required Google Cloud APIs
 make enable-services
 
@@ -41,7 +45,8 @@ make deploy-code-only-dry <agent>
 # Test individual components
 make test-build <agent>          # Test build directory structure
 make test-dockerfile <agent>     # Test Dockerfile generation
-pytest tests/ shared/tests -v   # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
+uv run pytest                    # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
+# The make targets run their scripts through `uv run` (the standalone uv)
 ```
 
 ### Agent Engine Management
@@ -73,25 +78,27 @@ adk-deployment-engine/
 ├── main.py                      # FastAPI agent runtime (uses Google ADK)
 ├── makefile                     # CLI deployment interface
 ├── Dockerfile.template          # Image template
-├── requirements.txt             # Python dependencies
-├── environment.yml              # Conda environment
+├── pyproject.toml               # The one package (xolo); extras: server, cli
+├── uv.lock                      # Committed uv lockfile
+├── .python-version              # 3.13
 ├── agents-examples/             # Example agents
 │   └── quickstart/
-├── shared/                      # Shared utilities package (adk-shared)
-│   ├── setup.py
-│   ├── adk_shared/
-│   │   ├── helpers.py           # .env loading
-│   │   ├── app.py               # create_app(): the template main.py's runtime
-│   │   ├── sessions.py          # Agent Engine sessions with retries, or SQLite
-│   │   ├── telemetry.py         # OTEL_TO_CLOUD opt-in
-│   │   ├── a2a.py               # A2A entry point (/a2a/<agent>)
-│   │   └── env.py               # Flag parsing (true/1)
-│   └── tests/                   # Runtime tests (run by CI with tests/)
+├── src/xolo/                    # Installable package
+│   └── server/                  # Runtime the deployed agents serve (import xolo.server)
+│       ├── helpers.py           # .env loading
+│       ├── env.py               # Flag parsing (true/1)
+│       ├── telemetry.py         # OTEL_TO_CLOUD opt-in
+│       ├── sessions.py          # Agent Engine sessions with retries, or SQLite
+│       ├── app.py               # create_app(): the template main.py's runtime
+│       └── a2a.py               # A2A entry point (/a2a/<agent>)
+├── tests/                       # Engine tests (conftest.py sets AGENTS_DIR)
+│   └── server/                  # Runtime tests
 └── utils/                       # Deployment utilities
     ├── deploy_agent.py          # Main orchestrator
     ├── cloud_deployer.py        # Google Cloud Run deployment
     ├── docker_builder.py        # Dockerfile generation
     ├── env_manager.py           # Environment variable handling
+    ├── run_hooks.py             # Pre/post-deploy hooks
     ├── agent_engine_manager.py  # Vertex AI Agent Engine ops
     ├── makefile_helper.py       # Makefile utilities
     └── testing_utils.py         # Testing helpers
@@ -222,7 +229,7 @@ Users create a caller workflow (see `.github/workflows/CI_CD.md`) that:
 4. **First deployment**: Must be done manually with `make deploy <agent>` before CI/CD can use `--code-only`
 5. **Secret Manager format**: `ENV_VAR=SECRET_NAME:VERSION` in `--update-secrets` flags
 6. **Flag variables** take `true` or `1`; `false`, `0` or empty turn them off and other values log a warning, as google-adk does for `GOOGLE_GENAI_USE_ENTERPRISE`
-7. **google-adk is constrained in three places that move together**: `shared/setup.py`, the root `requirements.txt`, and the quickstart's `requirements.txt`. CI tests the floor of that range (the pin in `.github/workflows/test.yml`) and the newest release it allows. From 2.12.0 the `gcp` extra installs `google-cloud-agentplatform` and no longer `google-cloud-aiplatform`, so nothing installs `vertexai`: do not import it. `utils/agent_engine_manager.py` imports `agentplatform`, which the root `requirements.txt` lists directly
-8. **`adk-shared` comes from GitHub**: each agent's `requirements.txt` installs it (`adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@<tag>#subdirectory=shared`). Every agent that uses the template `main.py` needs that line, the image needs git (`docker.system_packages`), and the line's version must match the engine submodule.
-9. **Release tags** are `vX.Y.Z` and match the version in `shared/setup.py`
+7. **google-adk is constrained in two places that move together**: the `server` extra of `pyproject.toml` and the quickstart's `requirements.txt`. CI tests the floor of that range (the pin in `.github/workflows/test.yml`) and the locked version. From 2.12.0 the `gcp` extra installs `google-cloud-agentplatform` and no longer `google-cloud-aiplatform`, so nothing installs `vertexai`: do not import it. `utils/agent_engine_manager.py` imports `agentplatform`, which the `cli` extra of `pyproject.toml` lists directly
+8. **`adk-shared` comes from GitHub (interim)**: each agent's `requirements.txt` installs it (`adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@<tag>#subdirectory=shared`). Every agent that uses the template `main.py` needs that line, the image needs git (`docker.system_packages`), and the line's version must match the engine submodule — until the server ships from the package itself
+9. **Release tags** are `vX.Y.Z` and match the version in `pyproject.toml`
 10. **`make delete-agent-engine` waits through three private names of the `agentplatform` SDK**: `_runtimes_utils._await_operation`, `_runtimes_utils._raise_for_operation_error` and `Runtimes._get_agent_operation`, because its delete returns an operation with no public way to wait. They are resolved before anything is deleted, and `tests/test_agent_engine_manager.py` runs the delete against the real SDK, so a rename fails in CI. `--force` skips the confirmation prompt only: the API's `force`, which also deletes child resources such as sessions, is never sent.

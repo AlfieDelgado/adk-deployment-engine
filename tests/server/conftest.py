@@ -1,18 +1,13 @@
-"""Shared fixtures for the adk_shared runtime tests.
+"""Shared fixtures for the xolo.server runtime tests.
 
-Needs google-adk[gcp,a2a] (not part of the engine's own test job). Run from the engine
-root: `python -m pytest shared/tests -q`.
+Needs google-adk[gcp,a2a] (installed with the server extra). Run from the engine
+root: `uv run pytest -q`.
 """
-
-import sys
-from pathlib import Path
 
 import pytest
 from google.adk.sessions.vertex_ai_session_service import VertexAiSessionService
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from adk_shared import sessions, telemetry  # noqa: E402
+from xolo.server import sessions, telemetry
 
 URI = "agentengine://projects/my-project/locations/us-central1/reasoningEngines/123456"
 ENV_VARS = (
@@ -39,7 +34,7 @@ def clean_env(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def restore_session_services():
-    """Puts adk_shared's retrying factory back after a test that replaced it in ADK's registry."""
+    """Puts xolo.server's retrying factory back after a test that replaced it in ADK's registry."""
     yield
     sessions.register_session_services()
 

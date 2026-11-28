@@ -1,9 +1,7 @@
-"""Offline tests for adk_shared.sessions."""
+"""Offline tests for xolo.server.sessions."""
 
 import asyncio
 import logging
-import sys
-from pathlib import Path
 
 import pytest
 import tenacity
@@ -13,10 +11,9 @@ from google.adk.utils.env_utils import is_enterprise_mode_enabled
 from google.auth.credentials import AnonymousCredentials
 from google.genai import _api_client, errors
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from xolo.server import sessions
 
-from adk_shared import sessions  # noqa: E402
-from conftest import URI  # noqa: E402
+URI = "agentengine://projects/my-project/locations/us-central1/reasoningEngines/123456"
 
 
 # --- sessions ----------------------------------------------------------------------------

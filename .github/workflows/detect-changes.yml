@@ -74,8 +74,7 @@ jobs:
           # Global files that trigger full deployment
           GLOBAL_FILES=(
             ".env"
-            "requirements.txt"
-            "environment.yml"
+            "uv.lock"
             "makefile"
             "pyproject.toml"
             ".python-version"
@@ -105,8 +104,8 @@ jobs:
               SHOULD_DEPLOY_ALL="true"
             fi
 
-            # Check for changes in shared/ directory (the runtime package every agent installs)
-            if [[ "$file" == shared/* ]]; then
+            # Check for changes in src/ (the runtime package every agent installs)
+            if [[ "$file" == src/* ]]; then
               echo "  ⚠️  Runtime package file changed: $file"
               SHOULD_DEPLOY_ALL="true"
             fi

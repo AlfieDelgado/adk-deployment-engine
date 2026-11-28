@@ -70,11 +70,11 @@ class MockGcloud:
 
 # Mirrors GLOBAL_FILES and the prefix rules in .github/workflows/detect-changes.yml (same order)
 GLOBAL_FILES = [
-    ".env", "requirements.txt", "environment.yml",
+    ".env", "uv.lock",
     "makefile", "pyproject.toml", ".python-version",
     "main.py", "Dockerfile.template",
 ]
-GLOBAL_PREFIXES = ("utils/", "shared/", ".github/workflows/")
+GLOBAL_PREFIXES = ("utils/", "src/", ".github/workflows/")
 
 
 def detect_agent_changes(
@@ -322,8 +322,8 @@ class TestDetectChanges:
         assert set(result.agents_to_deploy) == {'agent1', 'agent2'}
         assert result.should_deploy_all is True
 
-    def test_requirements_change(self):
-        changed_files = ['requirements.txt']
+    def test_uv_lock_change(self):
+        changed_files = ['uv.lock']
         result = detect_agent_changes('agents', changed_files, ['agent1', 'agent2'])
         assert result.should_deploy_all is True
 
@@ -344,7 +344,7 @@ class TestDetectChanges:
         assert set(result.agents_to_deploy) == {'agent1', 'agent2'}
 
     def test_shared_runtime_change(self):
-        changed_files = ['shared/adk_shared/sessions.py']
+        changed_files = ['src/xolo/server/sessions.py']
         result = detect_agent_changes('agents', changed_files, ['agent1', 'agent2'])
         assert result.should_deploy_all is True
         assert set(result.agents_to_deploy) == {'agent1', 'agent2'}
@@ -450,7 +450,7 @@ class TestEndToEnd:
         assert result['needs_first_deploy'] == ['quickstart']
 
     def test_global_change_deploys_all(self, mock_gcloud_with_services):
-        changed_files = ['requirements.txt']
+        changed_files = ['uv.lock']
         result = run_cicd_pipeline('agents-examples', changed_files, 'dev', mock_gcloud_with_services)
 
         assert result['detected_changes'].should_deploy_all is True

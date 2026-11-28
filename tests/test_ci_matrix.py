@@ -13,17 +13,21 @@ def google_adk_requirement(text):
     return re.search(r"^google-adk\[[^\]]+\]\S+", text, re.MULTILINE).group(0)
 
 
-def test_the_three_pins_carry_the_same_range():
-    root = google_adk_requirement((ROOT / "requirements.txt").read_text())
+def pyproject_server_requirement():
+    """The quoted `google-adk[...]<spec>` in the `server` extra of `pyproject.toml`."""
+    return re.search(r'"(google-adk\[[^\]]+\][^"]+)"', (ROOT / "pyproject.toml").read_text()).group(1)
+
+
+def test_the_two_pins_carry_the_same_range():
+    server = pyproject_server_requirement()
     quickstart = google_adk_requirement((ROOT / "agents-examples/quickstart/requirements.txt").read_text())
-    setup = re.search(r'"(google-adk\[[^\]]+\][^"]+)"', (ROOT / "shared/setup.py").read_text()).group(1)
-    assert quickstart == root
-    assert setup == root
+    assert quickstart == server
 
 
 def test_ci_pins_the_floor_of_that_range():
-    floor = re.search(r">=(\d+\.\d+\.\d+)", google_adk_requirement((ROOT / "requirements.txt").read_text())).group(1)
+    floor = re.search(r">=(\d+\.\d+\.\d+)", pyproject_server_requirement()).group(1)
     job = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text())["jobs"]["test"]
-    assert job["strategy"]["matrix"]["adk"] == [f"=={floor}", ""]
-    install = next(step for step in job["steps"] if step.get("name") == "Install dependencies")["run"]
-    assert 'pip install "google-adk[gcp,a2a]${{ matrix.adk }}"' in install
+    assert job["strategy"]["matrix"]["adk"] == [f"=={floor}", "locked"]
+    pin = next(step for step in job["steps"] if step.get("name") == "Pin google-adk floor")["run"]
+    assert "uv pip install" in pin
+    assert '"google-adk[gcp,a2a]${{ matrix.adk }}"' in pin

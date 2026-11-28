@@ -1,0 +1,44 @@
+name: Package
+
+on:
+  pull_request:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --all-extras
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Install the wheel with the server extra into an empty venv
+        run: |
+          wheel=$(ls dist/*.whl)
+          echo "Wheel: $wheel"
+          uv venv /tmp/xolo-smoke
+          uv pip install --python /tmp/xolo-smoke/bin/python "${wheel}[server]"
+
+      - name: Import the server from the wheel
+        run: /tmp/xolo-smoke/bin/python -c "import xolo.server.app; print('wheel import OK')"
+
+      - name: Assert wheel contents
+        run: |
+          wheel=$(ls dist/*.whl)
+          entries=$(unzip -Z1 "$wheel")
+          echo "$entries"
+          echo "$entries" | grep -q "xolo/server/app.py" || { echo "FAIL: xolo/server modules missing"; exit 1; }
+          echo "$entries" | grep -q "xolo/server/a2a.py" || { echo "FAIL: xolo/server/a2a.py missing"; exit 1; }
+          if echo "$entries" | grep -qE "(^|/)tests/"; then echo "FAIL: wheel contains tests/"; exit 1; fi
+          echo "$entries" | grep -q "LICENSE" || { echo "FAIL: LICENSE missing"; exit 1; }
+          echo "--- METADATA head:"
+          unzip -p "$wheel" "*.dist-info/METADATA" | head -8

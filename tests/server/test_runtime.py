@@ -1,22 +1,19 @@
 """Offline tests for the app runtime's A2A entry point and `create_app`.
 
-Needs google-adk[gcp,a2a] (not part of the engine's own test job). Run from the
-engine root: `python -m pytest shared/tests -q`.
+Needs google-adk[gcp,a2a] (installed with the server extra). Run from the
+engine root: `uv run pytest -q`.
 """
 
 import asyncio
 import logging
 import re
-import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from adk_shared import a2a, app as app_module, sessions  # noqa: E402
+from xolo.server import a2a, app as app_module, sessions
 
 
 # --- A2A ---------------------------------------------------------------------------------

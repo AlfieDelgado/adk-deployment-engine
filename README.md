@@ -25,18 +25,22 @@ Dynamic deployment system for ADK agents with per-agent configuration, Google Cl
 ## 🚀 Quick Start
 
 ```bash
-# 1. Conda environment and Python dependencies
-conda env create -f environment.yml
+# 1. Install uv (standalone installer) and the Python dependencies
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync --all-extras
 
-# 2. Set up global configuration
+# 2. Run the tests
+uv run pytest
+
+# 3. Set up global configuration
 cp .env.example .env
 # Edit .env with your Google Cloud project settings
 
-# 3. Configure your agent
+# 4. Configure your agent
 cd agents-examples/quickstart/
 # Edit config.yaml and .env.secrets
 
-# 4. Deploy your agent
+# 5. Deploy your agent
 make deploy quickstart
 ```
 
@@ -124,7 +128,7 @@ cloud_run:
 
 ## 📦 Shared Utilities Package
 
-The deployment engine includes a shared utilities package (`adk-shared`) that provides common functionality for agents, including environment management and helper functions.
+The runtime package lives in this repository at `src/xolo/server` (import `xolo.server`); it is installed with the `server` extra of the project's package (`uv sync --all-extras`, or `pip install "xolo[server]"`). Agents still install it as `adk-shared` from GitHub through the line in their own `requirements.txt` — an interim until the server ships from the package itself (see [Installing a specific version of adk-shared](#installing-a-specific-version-of-adk-shared)).
 
 ### Quick Start
 
@@ -145,7 +149,16 @@ from adk_shared.helpers import load_env_vars
 load_env_vars()
 ```
 
-> **📚 Complete documentation**: See [shared/README.md](shared/README.md) for detailed usage instructions.
+`load_env_vars()` loads environment variables from the project root `.env` (defaults) and the agent directory's `.env.secrets` (overrides):
+
+```
+your-project/
+├── .env                    # Project defaults
+├── agents/
+│   └── your-agent/
+│       ├── .env.secrets    # Agent overrides
+│       └── agent.py
+```
 
 ### App runtime
 
@@ -180,7 +193,7 @@ Every agent installs `adk-shared` from GitHub through its own `requirements.txt`
 
 Rules:
 
-1. Keep `#subdirectory=shared`: the package lives in `shared/` in the repository.
+1. Keep `#subdirectory=shared`: the package lives in `shared/` in the repository. This pin is interim until the server ships from the package itself.
 2. The image needs git. These lines clone with git, so the agent's `config.yaml` needs `docker.system_packages: [git]` (`git-core` works too).
 3. Keep the line on the same version as the submodule. The engine's template `main.py` comes from the submodule and must match the package. To upgrade, move the submodule to the tag and change the line to the same tag in one commit.
 4. The agent's `google-adk` pin must satisfy the package: `adk-shared` 0.6.0 requires `google-adk[gcp,a2a]>=2.12.0,<3`; 0.5.0 requires `>=2.8.0,<2.12`; 0.4.0 requires nothing.
@@ -192,7 +205,7 @@ Security notes:
 - Keep the repository public. A private repository needs a token inside the image build.
 - For a least-privilege build, set `--build-service-account=…` under `cloud_run.additional_flags`.
 
-`adk-shared` 0.6.0 requires `google-adk[gcp,a2a]>=2.12.0,<3` and `a2a-sdk>=1,<2`; the root `requirements.txt` and the quickstart's `requirements.txt` constrain google-adk the same way, and the three move together. From 2.12.0, google-adk's `gcp` extra installs `google-cloud-agentplatform` instead of `google-cloud-aiplatform`: Agent Engine sessions go through it, and nothing installs `vertexai` any more.
+`adk-shared` 0.6.0 requires `google-adk[gcp,a2a]>=2.12.0,<3` and `a2a-sdk>=1,<2`; the `server` extra of this repository's `pyproject.toml` and the quickstart's `requirements.txt` constrain google-adk the same way, and the two move together. From 2.12.0, google-adk's `gcp` extra installs `google-cloud-agentplatform` instead of `google-cloud-aiplatform`: Agent Engine sessions go through it, and nothing installs `vertexai` any more.
 
 ## 🔧 Agent Configuration
 
@@ -302,8 +315,8 @@ make deploy-dry <agent_name>     # Test deployment (dry run)
 make deploy-code-only-dry <agent_name>  # Test code-only deployment (dry run)
 make test-build <agent_name>     # Test build structure
 make test-dockerfile <agent_name> # Test Dockerfile generation
-pytest tests/ shared/tests -v    # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
-# CI runs that command twice: with google-adk pinned to 2.12.0, the lowest version the requirements allow, and with the newest it allows
+uv run pytest                    # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
+# CI runs the tests twice: with google-adk pinned to 2.12.0, the lowest version the server extra allows, and with the locked version
 
 # Agent Engine (for session management)
 make create-agent-engine <agent>  # Create Vertex AI Agent Engine

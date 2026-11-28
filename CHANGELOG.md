@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- uv project layout: `pyproject.toml` with `server` and `cli` extras, a committed `uv.lock` and `.python-version`
+- A `package.yml` workflow that builds the wheel on pull requests and smoke-tests it in an empty virtual environment
+
+### Changed
+- The runtime package moved from `shared/adk_shared` to `src/xolo/server`; the import is `xolo.server` instead of `adk_shared`. Agents keep installing it as `adk-shared` from GitHub until the server ships from the package itself
+- Development and CI use uv: `uv sync --locked --all-extras` to install and `uv run --no-sync pytest` to test; the make targets invoke their scripts through `uv run`
+- Change detection triggers on `src/*` and `uv.lock` instead of `shared/*`, `requirements.txt` and `environment.yml`
+
+### Removed
+- The root `requirements.txt`, `environment.yml` and the `shared/` package directory
+
 ## [0.6.0] - 2026-11-28
 
 ### Changed

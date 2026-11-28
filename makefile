@@ -1,5 +1,6 @@
 # Makefile for deploying ADK Agents to Google Cloud Run
 # Note: Environment loading is handled by Python scripts with agent-specific support
+# Note: Script targets run through the standalone uv (`uv run`); interim until the makefile is replaced
 
 # Default target
 .PHONY: help enable-services list-agents deploy deploy-dry deploy-code-only deploy-code-only-dry delete test-build test-dockerfile create-agent-engine list-agent-engines delete-agent-engine run-hook --skip-hooks
@@ -46,7 +47,7 @@ endef
 SKIP_HOOKS_FLAG = $(if $(filter --skip-hooks,$(MAKECMDGOALS)),--skip-hooks,)
 
 define run_hooks
-@python $(DEPLOYMENT_ENGINE_DIR)/utils/run_hooks.py $(1) $(2) $(SKIP_HOOKS_FLAG)
+@uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/run_hooks.py $(1) $(2) $(SKIP_HOOKS_FLAG)
 endef
 help:
 	@echo "ADK Agents Deployment to Google Cloud Run"
@@ -120,7 +121,7 @@ enable-services:
 # List available agents
 .PHONY: list-agents
 list-agents:
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --list
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --list
 
 # Environment flag from second argument (dev/stag/empty)
 ENV = $(word 2,$(ARGS))
@@ -135,7 +136,7 @@ deploy:
 	@echo "📋 Setting up required services..."
 	$(MAKE) enable-services
 	@echo "🚀 Deploying to Cloud Run..."
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) $(ENV_FLAG)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) $(ENV_FLAG)
 	$(call run_hooks,$(word 1,$(ARGS)),post_deploy)
 
 # Dry-run deployment (simulate without actually deploying)
@@ -143,7 +144,7 @@ deploy:
 deploy-dry:
 	$(call validate_agent,deploy-dry)
 	@echo "🧪 Simulating deployment: $(word 1,$(ARGS))$(if $(ENV), to $(ENV) environment)"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) --dry-run $(ENV_FLAG)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) --dry-run $(ENV_FLAG)
 
 # Code-only deployment (preserves existing env vars and secrets)
 .PHONY: deploy-code-only
@@ -153,7 +154,7 @@ deploy-code-only:
 	$(call run_hooks,$(word 1,$(ARGS)),pre_deploy)
 	@echo "⚠️  Preserving existing environment variables and secrets (skipping --set-env-vars and --set-secrets)"
 	@echo "🚀 Deploying to Cloud Run..."
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) --preserve-env $(ENV_FLAG)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) --preserve-env $(ENV_FLAG)
 	$(call run_hooks,$(word 1,$(ARGS)),post_deploy)
 
 # Code-only dry-run deployment (shows gcloud command without env vars/secrets)
@@ -162,28 +163,28 @@ deploy-code-only-dry:
 	$(call validate_agent,deploy-code-only-dry)
 	@echo "🧪 Simulating code-only deployment: $(word 1,$(ARGS))$(if $(ENV), to $(ENV) environment)"
 	@echo "⚠️  Will preserve existing env vars/secrets (no --set-env-vars or --set-secrets flags)"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) --dry-run --preserve-env $(ENV_FLAG)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py --deploy $(word 1,$(ARGS)) --dry-run --preserve-env $(ENV_FLAG)
 
 # Delete Cloud Run service for agent
 .PHONY: delete
 delete:
 	$(call validate_agent,delete)
 	@echo "🗑️  Deleting Cloud Run service for: $(word 1,$(ARGS))$(if $(ENV), from $(ENV) environment)"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/makefile_helper.py delete $(AGENT) $(ENV_FLAG)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/makefile_helper.py delete $(AGENT) $(ENV_FLAG)
 
 # Test build directory structure
 .PHONY: test-build
 test-build:
 	$(call validate_agent,test-build)
 	@echo "🧪 Testing build directory structure for: $(ARGS)"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py test build $(ARGS)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py test build $(ARGS)
 
 # Test Dockerfile generation
 .PHONY: test-dockerfile
 test-dockerfile:
 	$(call validate_agent,test-dockerfile)
 	@echo "🧪 Testing Dockerfile generation for: $(ARGS)"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py test dockerfile $(ARGS)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/deploy_agent.py test dockerfile $(ARGS)
 
 # Agent Engine management (per-agent configuration)
 .PHONY: create-agent-engine
@@ -191,20 +192,20 @@ create-agent-engine:
 	$(call validate_agent,create-agent-engine)
 	@echo "🚀 Creating Vertex AI Agent Engine for agent: $(ARGS)"
 	@echo "📋 Using agent-specific configuration from $(AGENTS_DIR)/$(ARGS)/.env.secrets (if available)..."
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/agent_engine_manager.py $(ARGS)
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/agent_engine_manager.py $(ARGS)
 
 .PHONY: list-agent-engines
 list-agent-engines:
 	$(call validate_agent,list-agent-engines)
 	@echo "📋 Listing Vertex AI Agent Engines for agent: $(ARGS)"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/agent_engine_manager.py $(ARGS) --list
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/agent_engine_manager.py $(ARGS) --list
 
 .PHONY: delete-agent-engine
 delete-agent-engine:
 	$(call validate_agent,delete-agent-engine)
 	@echo "🗑️  Deleting Vertex AI Agent Engine for agent: $(ARGS)"
 	@echo "⚠️  This will permanently delete the agent engine!"
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/agent_engine_manager.py $(ARGS) --delete
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/agent_engine_manager.py $(ARGS) --delete
 
 # TODO: create gs bucket for artifacts management and ARTIFACT_BUCKET setup
 
@@ -229,7 +230,7 @@ run-hook:
 		echo "   make run-hook my-agent scripts/post-deploy.sh"; \
 		echo ""; \
 		echo "🔍 Available hooks in config.yaml:"; \
-		python $(DEPLOYMENT_ENGINE_DIR)/utils/run_hooks.py $(AGENT) --list; \
+		uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/run_hooks.py $(AGENT) --list; \
 		exit 1; \
 	fi; \
-	python $(DEPLOYMENT_ENGINE_DIR)/utils/run_hooks.py $(AGENT) --manual "$$HOOK_PATH";
+	uv run python $(DEPLOYMENT_ENGINE_DIR)/utils/run_hooks.py $(AGENT) --manual "$$HOOK_PATH";

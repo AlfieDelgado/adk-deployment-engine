@@ -13,10 +13,9 @@
 # Deployment engine core - requires approval
 utils/* @AlfieDelgado
 makefile @AlfieDelgado
-environment.yml @AlfieDelgado
 
-# Shared utilities - requires approval
-shared/* @AlfieDelgado
+# Runtime package - requires approval
+src/* @AlfieDelgado
 
 # Agent examples - can be relaxed in future if needed
 agents-examples/* @AlfieDelgado

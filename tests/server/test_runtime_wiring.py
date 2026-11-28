@@ -9,13 +9,10 @@ import importlib
 import logging
 import re
 import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from adk_shared import a2a, app as app_module, sessions  # noqa: E402
+from xolo.server import a2a, app as app_module, sessions
 
 A2A_AGENT = """\
 from google.adk.a2a.converters.request_converter import convert_a2a_request_to_agent_run_request
