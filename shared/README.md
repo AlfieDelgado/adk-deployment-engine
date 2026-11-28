@@ -7,7 +7,7 @@ Common utilities for ADK agents.
 Add to your agent's `requirements.txt`:
 
 ```bash
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.6.0#subdirectory=shared
 ```
 
 Add this line to every agent's `requirements.txt`; the deployment engine does not add it. Pin it to the release of the engine you deploy with, and keep the submodule on that same release (see [README.md](../README.md#installing-a-specific-version-of-adk-shared)). The line clones with git, so the agent's `config.yaml` needs `docker.system_packages: [git]`.
@@ -71,7 +71,7 @@ api_key = os.getenv('API_KEY')
 
 ## ✅ Dependencies
 
-`setup.py` requires `python-dotenv>=1.1.1`, `setuptools>=80.9.0`, `google-adk[gcp,a2a]>=2.8.0,<2.12` and `a2a-sdk>=1,<2` (Python >= 3.13). The google-adk constraint moves together with the root `requirements.txt` and the quickstart's `requirements.txt`, which use the same range.
+`setup.py` requires `python-dotenv>=1.1.1`, `setuptools>=80.9.0`, `google-adk[gcp,a2a]>=2.12.0,<3` and `a2a-sdk>=1,<2` (Python >= 3.13). The google-adk constraint moves together with the root `requirements.txt` and the quickstart's `requirements.txt`, which use the same range.
 
 ## 🧪 Tests
 
@@ -79,7 +79,7 @@ api_key = os.getenv('API_KEY')
 pytest tests/ shared/tests -v   # from the engine root; here: AGENTS_DIR=agents-examples
 ```
 
-CI installs `./shared` first and runs that command.
+CI installs `./shared` first and runs that command twice: with google-adk pinned to 2.12.0, the lowest version the requirements allow, and with the newest it allows.
 
 ## 🎯 Benefits
 

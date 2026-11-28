@@ -132,7 +132,7 @@ Every agent installs `adk-shared` from GitHub through its own `requirements.txt`
 
 ```bash
 # Add to requirements.txt
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.6.0#subdirectory=shared
 ```
 
 The engine does not add this line for you, and an agent without it fails at startup. The line clones with git, so the agent's `config.yaml` needs `docker.system_packages: [git]`. See [Installing a specific version of adk-shared](#installing-a-specific-version-of-adk-shared).
@@ -173,7 +173,7 @@ Every agent installs `adk-shared` from GitHub through its own `requirements.txt`
 
 | You want | Put this in `requirements.txt` |
 |----------|---------------------------------|
-| A release (recommended) | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared` |
+| A release (recommended) | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.6.0#subdirectory=shared` |
 | An exact commit | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@<commit-sha>#subdirectory=shared` |
 | A branch, for testing | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@dev#subdirectory=shared` |
 | The latest on `main` (experiments only) | `adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@main#subdirectory=shared` |
@@ -183,7 +183,7 @@ Rules:
 1. Keep `#subdirectory=shared`: the package lives in `shared/` in the repository.
 2. The image needs git. These lines clone with git, so the agent's `config.yaml` needs `docker.system_packages: [git]` (`git-core` works too).
 3. Keep the line on the same version as the submodule. The engine's template `main.py` comes from the submodule and must match the package. To upgrade, move the submodule to the tag and change the line to the same tag in one commit.
-4. The agent's `google-adk` pin must satisfy the package: `adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12`; 0.4.0 requires nothing.
+4. The agent's `google-adk` pin must satisfy the package: `adk-shared` 0.6.0 requires `google-adk[gcp,a2a]>=2.12.0,<3`; 0.5.0 requires `>=2.8.0,<2.12`; 0.4.0 requires nothing.
 
 Security notes:
 
@@ -192,7 +192,7 @@ Security notes:
 - Keep the repository public. A private repository needs a token inside the image build.
 - For a least-privilege build, set `--build-service-account=…` under `cloud_run.additional_flags`.
 
-`adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12` and `a2a-sdk>=1,<2`; the root `requirements.txt` and the quickstart's `requirements.txt` constrain google-adk the same way, and the three move together.
+`adk-shared` 0.6.0 requires `google-adk[gcp,a2a]>=2.12.0,<3` and `a2a-sdk>=1,<2`; the root `requirements.txt` and the quickstart's `requirements.txt` constrain google-adk the same way, and the three move together. From 2.12.0, google-adk's `gcp` extra installs `google-cloud-agentplatform` instead of `google-cloud-aiplatform`: Agent Engine sessions go through it, and nothing installs `vertexai` any more.
 
 ## 🔧 Agent Configuration
 
@@ -303,6 +303,7 @@ make deploy-code-only-dry <agent_name>  # Test code-only deployment (dry run)
 make test-build <agent_name>     # Test build structure
 make test-dockerfile <agent_name> # Test Dockerfile generation
 pytest tests/ shared/tests -v    # Engine and runtime tests (what CI runs; here: AGENTS_DIR=agents-examples)
+# CI runs that command twice: with google-adk pinned to 2.12.0, the lowest version the requirements allow, and with the newest it allows
 
 # Agent Engine (for session management)
 make create-agent-engine <agent>  # Create Vertex AI Agent Engine

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 import tenacity
-import vertexai
+import agentplatform
 from google.adk.cli.service_registry import get_service_registry
 from google.adk.utils.env_utils import is_enterprise_mode_enabled
 from google.auth.credentials import AnonymousCredentials
@@ -111,28 +111,52 @@ def test_client_retries_transient_errors_only():
     assert len(calls) == 1
 
 
-def test_vertex_client_carries_the_retry_policy():
+def _retried(policy, status, error_class):
+    error = error_class(status, {"error": {"code": status}})
+    state = tenacity.RetryCallState(None, None, (), {})
+    state.set_exception((type(error), error, None))
+    return bool(policy.retry(state))
+
+
+def test_client_carries_the_retry_policy():
     service = sessions.AgentEngineSessionService(project="p", location="l", agent_engine_id="1")
     http_options = service._api_client_http_options_override()
     clients = {
-        "default": vertexai.Client(project="p", location="l", credentials=AnonymousCredentials()).aio,
-        "override": vertexai.Client(
+        "default": agentplatform.Client(project="p", location="l", credentials=AnonymousCredentials()).aio,
+        "override": agentplatform.Client(
             project="p", location="l", credentials=AnonymousCredentials(), http_options=http_options
         ).aio,
     }
 
-    def retried(policy, status, error_class):
-        error = error_class(status, {"error": {"code": status}})
-        state = tenacity.RetryCallState(None, None, (), {})
-        state.set_exception((type(error), error, None))
-        return bool(policy.retry(state))
-
     policies = {label: client._api_client._async_retry for label, client in clients.items()}
     assert policies["default"].stop.max_attempt_number == 1
     assert policies["override"].stop.max_attempt_number == 5
-    assert [retried(policies["override"], code, errors.ServerError) for code in (500, 502, 503, 504)] == [True] * 4
-    assert [retried(policies["override"], code, errors.ClientError) for code in (400, 403)] == [False, False]
-    assert retried(policies["override"], 429, errors.ClientError) is True
+    assert [_retried(policies["override"], code, errors.ServerError) for code in (500, 502, 503, 504)] == [True] * 4
+    assert [_retried(policies["override"], code, errors.ClientError) for code in (400, 403)] == [False, False]
+    assert _retried(policies["override"], 429, errors.ClientError) is True
+
+
+def test_adk_builds_the_service_client_with_the_retry_policy(monkeypatch):
+    """The override reaches the client ADK builds for the service (`_build_api_client`, one per event loop)."""
+    real_client = agentplatform.Client
+    received = {}
+
+    def client(**kwargs):
+        received.update(kwargs)
+        return real_client(**kwargs, credentials=AnonymousCredentials())
+
+    monkeypatch.setattr(agentplatform, "Client", client)
+    service = sessions.AgentEngineSessionService(project="p", location="l", agent_engine_id="1")
+    api_client = service._get_api_client()
+
+    retry_options = received["http_options"].retry_options
+    assert retry_options.attempts == 5
+    assert retry_options.http_status_codes == [408, 429, 500, 502, 503, 504]
+    policy = api_client._api_client._async_retry
+    assert policy.stop.max_attempt_number == 5
+    assert [_retried(policy, code, errors.ServerError) for code in (500, 502, 503, 504)] == [True] * 4
+    assert [_retried(policy, code, errors.ClientError) for code in (400, 403)] == [False, False]
+    assert _retried(policy, 429, errors.ClientError) is True
 
 
 def test_retry_backoff_matches_the_documented_budget():

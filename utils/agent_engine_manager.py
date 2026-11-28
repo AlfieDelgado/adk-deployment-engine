@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vertex AI Agent Engine management module for ADK Agents.
+"""Agent Engine management module for ADK Agents.
 
 This module provides functionality to create, list, and delete Vertex AI Agent Engines
 with support for agent-specific configuration using the same environment loading pattern
@@ -11,8 +11,12 @@ import os
 import sys
 from typing import Optional, List
 
-import vertexai
-from vertexai import agent_engines
+try:
+    import agentplatform
+    from agentplatform._genai import _runtimes_utils
+except ImportError as e:
+    print(f"Error: the agentplatform SDK is required but not installed ({e}). Fix: pip install -r requirements.txt")
+    sys.exit(1)
 
 # Import modular components
 from env_manager import load_environment_files, get_env_var, ConfigurationError
@@ -30,14 +34,13 @@ def get_agents_dir():
 def check_existing_agent_engine(project_id: str, location: str, display_name: str) -> Optional[str]:
     """Check if an agent engine with the given display name already exists."""
     try:
-        # Initialize Vertex AI
-        vertexai.init(project=project_id, location=location)
+        client = agentplatform.Client(project=project_id, location=location)
 
         # List all agent engines with filter
-        existing_engines = list(agent_engines.list(filter=f"display_name=\"{display_name}\""))
+        existing_engines = list(client.runtimes.list(config={"filter": f"display_name=\"{display_name}\""}))
 
         if existing_engines:
-            latest_engine = existing_engines[0]
+            latest_engine = existing_engines[0].api_resource
             engine_id = latest_engine.name.split("/")[-1]
             print("Found existing agent engine:")
             print(f"\tDisplay Name: {latest_engine.display_name}")
@@ -54,14 +57,13 @@ def check_existing_agent_engine(project_id: str, location: str, display_name: st
 def list_agent_engines(project_id: str, location: str, display_name_filter: Optional[str] = None) -> List[dict]:
     """List agent engines with optional filtering by display name."""
     try:
-        # Initialize Vertex AI
-        vertexai.init(project=project_id, location=location)
+        client = agentplatform.Client(project=project_id, location=location)
 
-        # Build filter if display name is provided
-        filter_str = f"display_name=\"{display_name_filter}\"" if display_name_filter else None
+        # Build filter config if display name is provided
+        list_config = {"filter": f"display_name=\"{display_name_filter}\""} if display_name_filter else None
 
         # List agent engines
-        engines = list(agent_engines.list(filter=filter_str))
+        engines = list(client.runtimes.list(config=list_config))
 
         if not engines:
             if display_name_filter:
@@ -73,17 +75,18 @@ def list_agent_engines(project_id: str, location: str, display_name_filter: Opti
         print(f"Found {len(engines)} agent engine(s):")
         engine_list = []
         for engine in engines:
-            engine_id = engine.name.split("/")[-1]
+            engine_resource = engine.api_resource
+            engine_id = engine_resource.name.split("/")[-1]
             engine_info = {
                 "id": engine_id,
-                "display_name": engine.display_name,
-                "description": getattr(engine, 'description', 'No description'),
-                "created": getattr(engine, 'create_time', 'Unknown'),
-                "state": getattr(engine, 'state', 'Unknown')
+                "display_name": engine_resource.display_name,
+                "description": getattr(engine_resource, 'description', None) or 'No description',
+                "created": getattr(engine_resource, 'create_time', None) or 'Unknown',
+                "state": getattr(engine_resource, 'state', None) or 'Unknown'
             }
             engine_list.append(engine_info)
 
-            print(f"\t📁 {engine.display_name}")
+            print(f"\t📁 {engine_resource.display_name}")
             print(f"\t\tID: {engine_id}")
             print(f"\t\tDescription: {engine_info['description']}")
             print(f"\t\tCreated: {engine_info['created']}")
@@ -99,11 +102,10 @@ def list_agent_engines(project_id: str, location: str, display_name_filter: Opti
 def delete_agent_engine(project_id: str, location: str, display_name: str, force: bool = False) -> bool:
     """Delete an agent engine by display name."""
     try:
-        # Initialize Vertex AI
-        vertexai.init(project=project_id, location=location)
+        client = agentplatform.Client(project=project_id, location=location)
 
         # Find the agent engine
-        engines = list(agent_engines.list(filter=f"display_name=\"{display_name}\""))
+        engines = list(client.runtimes.list(config={"filter": f"display_name=\"{display_name}\""}))
 
         if not engines:
             print(f"Error: No agent engine found with display name: {display_name}")
@@ -114,8 +116,19 @@ def delete_agent_engine(project_id: str, location: str, display_name: str, force
             print("This is unexpected. Please check manually.")
             return False
 
-        engine = engines[0]
-        engine_id = engine.name.split("/")[-1]
+        engine = engines[0].api_resource
+        engine_name = engine.name
+        engine_id = engine_name.split("/")[-1]
+
+        # Resolved before the prompt, so an SDK that renamed one of them makes this refuse to delete
+        try:
+            await_operation = _runtimes_utils._await_operation
+            raise_operation_error = _runtimes_utils._raise_for_operation_error
+            get_operation = client.runtimes._get_agent_operation
+        except AttributeError as e:
+            print(f"Error: the installed agentplatform SDK lacks a name this tool waits on: {e}")
+            print("Nothing was deleted.")
+            return False
 
         # Confirm deletion unless force flag is set
         if not force:
@@ -129,8 +142,14 @@ def delete_agent_engine(project_id: str, location: str, display_name: str, force
                 print("Deletion cancelled.")
                 return False
 
-        # Delete the agent engine
-        agent_engines.delete(engine_id)
+        # --force only skips the prompt. The API's force, which also deletes child resources, is never sent
+        operation = client.runtimes.delete(name=engine_name)
+        operation = await_operation(operation_name=operation.name, get_operation_fn=get_operation)
+        if operation.error:
+            raise_operation_error(
+                operation=operation,
+                message=f"Operation {operation.name} failed to delete agent engine",
+            )
         print(f"✅ Successfully deleted agent engine: {display_name}")
         return True
 
@@ -193,20 +212,19 @@ def create_agent_engine(agent_name: Optional[str] = None) -> str:
     print(f"🚀 Creating new agent engine '{agent_engine_name}'...")
 
     try:
-        # Initialize Vertex AI
-        vertexai.init(project=project_id, location=location_deploy)
+        client = agentplatform.Client(project=project_id, location=location_deploy)
 
-        # Create an empty Agent Engine instance (no code deployment)
-        # This only takes a few seconds and gives you session management capabilities
-        agent_engine = agent_engines.create(
-            display_name=agent_engine_name,
-            description="Agent Engine instance for session management only"
+        agent_engine = client.runtimes.create(
+            config={
+                "display_name": agent_engine_name,
+                "description": "Agent Engine instance for session management only"
+            }
         )
-        # Extract your agent_engine_id for VertexAiSessionService
-        agent_engine_id = agent_engine.gca_resource.name.split("/")[-1]
+        # Extract your agent_engine_id for the session service
+        agent_engine_id = agent_engine.api_resource.name.split("/")[-1]
         print("✅ Successfully created agent engine!")
         print(f"\tAgent Engine ID: {agent_engine_id}")
-        print(f"\tFull Resource Name: {agent_engine.gca_resource.name}")
+        print(f"\tFull Resource Name: {agent_engine.api_resource.name}")
 
         # Show usage instructions
         if agent_name:

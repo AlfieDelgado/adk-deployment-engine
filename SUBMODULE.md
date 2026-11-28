@@ -95,8 +95,8 @@ EOF
 
 # Create requirements.txt with shared utilities
 cat > agents/my-agent/requirements.txt << EOF
-google-adk[gcp,a2a]>=2.8.0,<2.12
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
+google-adk[gcp,a2a]>=2.12.0,<3
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.6.0#subdirectory=shared
 EOF
 
 # Create agent code with shared utilities
@@ -124,21 +124,21 @@ The engine includes `adk-shared` for common functionality (env management, helpe
 
 ```bash
 # Add to requirements.txt, pinned to the release your submodule is on
-adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared
+adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.6.0#subdirectory=shared
 ```
 
 - Keep `#subdirectory=shared`.
 - The line clones with git, so the agent's `config.yaml` needs `docker.system_packages: [git]`.
 - Keep the line on the same version as the submodule: the template `main.py` comes from the submodule and must match the package.
-- The agent's `google-adk` pin must satisfy the package (`adk-shared` 0.5.0 requires `google-adk[gcp,a2a]>=2.8.0,<2.12`).
+- The agent's `google-adk` pin must satisfy the package (`adk-shared` 0.6.0 requires `google-adk[gcp,a2a]>=2.12.0,<3`).
 
 To upgrade, move the submodule and the line together:
 
 ```bash
-(cd adk-deployment-engine && git fetch --tags && git checkout v0.5.0)
-# in each agents/<agent>/requirements.txt, set the adk-shared line to @v0.5.0
+(cd adk-deployment-engine && git fetch --tags && git checkout v0.6.0)
+# in each agents/<agent>/requirements.txt, set the adk-shared line to @v0.6.0
 git add adk-deployment-engine agents
-git commit -m "chore: bump adk-deployment-engine to v0.5.0"
+git commit -m "chore: bump adk-deployment-engine to v0.6.0"
 ```
 
 > **📚 Complete documentation**: See [README.md - Shared Utilities Package](README.md#shared-utilities-package), including how to pin to a commit or a branch and the security notes.

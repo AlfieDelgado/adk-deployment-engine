@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "utils"))
 
 import docker_builder
 
-GIT_URL = "adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.5.0#subdirectory=shared"
+GIT_URL = "adk-shared @ git+https://github.com/AlfieDelgado/adk-deployment-engine.git@v0.6.0#subdirectory=shared"
 TEMPLATE_MAIN = "from adk_shared.app import create_app\napp = create_app()\n"
 
 
@@ -67,7 +67,7 @@ def build(fake_engine, tmp_path):
 
 def test_requirements_are_copied_untouched(build):
     """The agent's requirements.txt lands in the build directory byte for byte, with no vendored copy."""
-    requirements = f"google-adk[gcp,a2a]==2.8.0\n{GIT_URL}"
+    requirements = f"google-adk[gcp,a2a]>=2.12.0,<3\n{GIT_URL}"
     build_dir = build("quickstart1", {"requirements.txt": requirements})
     assert (build_dir / "requirements.txt").read_text() == requirements
     assert not (build_dir / "adk-shared").exists()
